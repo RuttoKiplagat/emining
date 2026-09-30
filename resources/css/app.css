@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+@source '../**/*.vue';
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Brand Colors */
+    --color-primary-50: oklch(0.97 0.02 250);
+    --color-primary-100: oklch(0.93 0.04 250);
+    --color-primary-200: oklch(0.86 0.08 250);
+    --color-primary-300: oklch(0.76 0.12 250);
+    --color-primary-400: oklch(0.66 0.17 250);
+    --color-primary-500: oklch(0.55 0.20 250);
+    --color-primary-600: oklch(0.47 0.20 250);
+    --color-primary-700: oklch(0.40 0.18 250);
+    --color-primary-800: oklch(0.34 0.14 250);
+    --color-primary-900: oklch(0.28 0.10 250);
+    --color-primary-950: oklch(0.20 0.07 250);
+
+    /* Success */
+    --color-success-50: oklch(0.97 0.02 155);
+    --color-success-500: oklch(0.55 0.18 155);
+    --color-success-600: oklch(0.47 0.16 155);
+    --color-success-700: oklch(0.40 0.14 155);
+
+    /* Warning */
+    --color-warning-50: oklch(0.97 0.03 85);
+    --color-warning-500: oklch(0.75 0.18 75);
+    --color-warning-600: oklch(0.65 0.18 60);
+
+    /* Danger */
+    --color-danger-50: oklch(0.97 0.02 25);
+    --color-danger-500: oklch(0.55 0.20 25);
+    --color-danger-600: oklch(0.47 0.20 25);
+    --color-danger-700: oklch(0.40 0.18 25);
+
+    /* Sidebar */
+    --color-sidebar-bg: oklch(0.15 0.02 250);
+    --color-sidebar-hover: oklch(0.20 0.03 250);
+    --color-sidebar-active: oklch(0.25 0.06 250);
+    --color-sidebar-text: oklch(0.80 0.02 250);
+    --color-sidebar-text-active: oklch(0.98 0.01 250);
+}
+
+/* Global base styles */
+@layer base {
+    body {
+        @apply bg-gray-50 text-gray-900 antialiased;
+        font-family: var(--font-sans);
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        @apply bg-gray-100;
+    }
+    ::-webkit-scrollbar-thumb {
+        @apply bg-gray-300 rounded-full;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        @apply bg-gray-400;
+    }
+}
+
+/* Toast animations */
+@keyframes slideInRight {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+@keyframes slideOutRight {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+}
+
+.toast-enter-active {
+    animation: slideInRight 0.3s ease-out;
+}
+.toast-leave-active {
+    animation: slideOutRight 0.3s ease-in;
+}
+
+/* Sidebar transition */
+.sidebar-enter-active,
+.sidebar-leave-active {
+    transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.sidebar-enter-from,
+.sidebar-leave-to {
+    transform: translateX(-100%);
+    opacity: 0;
+}
+
+/* Page transitions */
+.page-enter-active,
+.page-leave-active {
+    transition: opacity 0.15s ease;
+}
+.page-enter-from,
+.page-leave-to {
+    opacity: 0;
+}
+
+/* Loading pulse */
+@keyframes pulse-loading {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+}
+.loading-pulse {
+    animation: pulse-loading 1.5s ease-in-out infinite;
+}
