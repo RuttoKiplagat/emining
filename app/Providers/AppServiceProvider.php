@@ -23,6 +23,13 @@ class AppServiceProvider extends ServiceProvider
             return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\StudentProfile::class, \App\Policies\StudentPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\TeacherProfile::class, \App\Policies\TeacherPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\ClassGroup::class, \App\Policies\ClassGroupPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\TeacherAssignment::class, \App\Policies\TeacherAssignmentPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\UnitRegistration::class, \App\Policies\UnitRegistrationPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\AttendanceSession::class, \App\Policies\AttendanceSessionPolicy::class);
+
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {
             if ($user->hasRole('super_admin')) {
                 return true;

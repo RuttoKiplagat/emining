@@ -1,24 +1,18 @@
 <?php
-
 namespace Database\Factories;
-
 use App\Models\Semester;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
-/**
- * @extends Factory<Semester>
- */
 class SemesterFactory extends Factory
 {
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            //
+            'academic_year_id' => \App\Models\AcademicYear::factory(),
+            'code' => 'SEM' . $this->faker->unique()->numberBetween(100, 999),
+            'name' => 'Semester ' . $this->faker->unique()->numberBetween(1, 100),
+            'start_date' => now(),
+            'end_date' => now()->addMonths(4),
         ];
     }
 }

@@ -4,14 +4,18 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Web Routes — Emining AMS SPA
+| Web Routes
 |--------------------------------------------------------------------------
 |
-| All non-API routes are handled by the Vue SPA. The Blade template at
-| resources/views/app.blade.php bootstraps the Vue 3 application.
+| The frontend has been decoupled into a standalone Vue SPA.
+| This backend is now an API-only Laravel service.
 |
 */
 
-Route::get('/{any}', function () {
-    return view('app');
-})->where('any', '^(?!api).*$');
+Route::get('/', function () {
+    return response()->json([
+        'name' => 'Emining Training Institute AMS API',
+        'status' => 'active',
+        'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173')
+    ]);
+});

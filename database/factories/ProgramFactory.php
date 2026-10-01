@@ -18,6 +18,9 @@ class ProgramFactory extends Factory
     public function definition(): array
     {
         return [
+            'department_id' => \App\Models\Department::factory(),
+            'name' => $this->faker->unique()->word() . ' Program',
+            'code' => 'P' . $this->faker->unique()->numberBetween(1000, 9999),
             //
         ];
     }

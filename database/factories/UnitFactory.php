@@ -18,6 +18,9 @@ class UnitFactory extends Factory
     public function definition(): array
     {
         return [
+            'department_id' => \App\Models\Department::factory(),
+            'name' => $this->faker->unique()->word() . ' Unit',
+            'code' => 'U' . $this->faker->unique()->numberBetween(1000, 9999),
             //
         ];
     }

@@ -122,4 +122,20 @@ class User extends Authenticatable
         $this->last_login_ip = $ip;
         $this->resetFailedLogins();
     }
+
+    /**
+     * Get the student profile associated with the user.
+     */
+    public function studentProfile()
+    {
+        return $this->hasOne(StudentProfile::class, 'user_id');
+    }
+
+    /**
+     * Get the teacher profile associated with the user.
+     */
+    public function teacherProfile()
+    {
+        return $this->hasOne(TeacherProfile::class, 'user_id');
+    }
 }

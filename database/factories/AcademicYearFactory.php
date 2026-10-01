@@ -1,24 +1,17 @@
 <?php
-
 namespace Database\Factories;
-
 use App\Models\AcademicYear;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
-/**
- * @extends Factory<AcademicYear>
- */
 class AcademicYearFactory extends Factory
 {
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            //
+            'name' => '2026/2027',
+            'code' => 'AY' . $this->faker->unique()->numberBetween(1000, 9999),
+            'start_date' => now(),
+            'end_date' => now()->addYear(),
         ];
     }
 }
