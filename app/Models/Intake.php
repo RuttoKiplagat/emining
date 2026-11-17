@@ -29,4 +29,14 @@ class Intake extends Model
     {
         return $this->belongsTo(AcademicYear::class);
     }
+
+    public function studentProfiles()
+    {
+        return $this->hasMany(StudentProfile::class);
+    }
+
+    public function admissionApplications()
+    {
+        return $this->hasMany(AdmissionApplication::class);
+    }
 }

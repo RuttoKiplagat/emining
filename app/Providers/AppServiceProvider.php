@@ -29,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Gate::policy(\App\Models\TeacherAssignment::class, \App\Policies\TeacherAssignmentPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(\App\Models\UnitRegistration::class, \App\Policies\UnitRegistrationPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(\App\Models\AttendanceSession::class, \App\Policies\AttendanceSessionPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Department::class, \App\Policies\DepartmentPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Program::class, \App\Policies\ProgramPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Unit::class, \App\Policies\UnitPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\AcademicYear::class, \App\Policies\AcademicYearPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Semester::class, \App\Policies\SemesterPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Intake::class, \App\Policies\IntakePolicy::class);
 
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {
             if ($user->hasRole('super_admin')) {

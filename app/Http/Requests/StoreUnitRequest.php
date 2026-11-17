@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreUnitRequest extends FormRequest
 {
@@ -15,7 +16,7 @@ class StoreUnitRequest extends FormRequest
     {
         return [
             'department_id' => ['required', 'exists:departments,id'],
-            'code' => ['required', 'string', 'max:255', 'unique:units,code'],
+            'code' => ['required', 'string', 'max:255', Rule::unique('units', 'code')->withoutTrashed()],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'credit_hours' => ['required', 'integer', 'min:1'],

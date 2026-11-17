@@ -10,36 +10,36 @@ class DepartmentPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('departments.view');
+        return $user->hasPermission('departments.view');
     }
 
     public function view(User $user, Department $department): bool
     {
-        return $user->can('departments.view');
+        return $user->hasPermission('departments.view');
     }
 
     public function create(User $user): bool
     {
-        return $user->can('departments.manage');
+        return $user->hasPermission('departments.manage');
     }
 
     public function update(User $user, Department $department): bool
     {
-        return $user->can('departments.manage');
+        return $user->hasPermission('departments.manage');
     }
 
     public function delete(User $user, Department $department): bool
     {
-        return $user->can('departments.manage');
+        return $user->hasPermission('departments.manage');
     }
 
     public function restore(User $user, Department $department): bool
     {
-        return $user->can('departments.manage');
+        return $user->hasPermission('departments.manage');
     }
 
     public function forceDelete(User $user, Department $department): bool
     {
-        return $user->can('departments.manage');
+        return $user->hasPermission('departments.manage');
     }
 }

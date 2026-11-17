@@ -4,6 +4,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 
+// Phase 9: Public Admissions
+Route::post('/admissions/apply', [\App\Http\Controllers\Api\AdmissionApplicationController::class, 'store']);
+
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:5,1');
@@ -20,6 +23,14 @@ Route::prefix('auth')->group(function () {
 // Dashboard route (authenticated)
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index']);
+
+    // Phase 1: Users, Roles, Settings, Audit
+    Route::apiResource('users', \App\Http\Controllers\Api\UserController::class);
+    Route::get('permissions', [\App\Http\Controllers\Api\RoleController::class, 'permissions']);
+    Route::apiResource('roles', \App\Http\Controllers\Api\RoleController::class);
+    Route::get('settings', [\App\Http\Controllers\Api\SettingController::class, 'index']);
+    Route::post('settings/bulk-update', [\App\Http\Controllers\Api\SettingController::class, 'update']);
+    Route::get('audit-logs', [\App\Http\Controllers\Api\AuditLogController::class, 'index']);
 
     // Academic Structure Routes
     Route::apiResource('departments', \App\Http\Controllers\DepartmentController::class);
@@ -66,4 +77,45 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('grading-schemes', App\Http\Controllers\Api\GradingSchemeController::class);
     Route::post('results/process', [App\Http\Controllers\Api\ResultProcessingController::class, 'processSemesterUnit']);
     Route::get('student/my-results', [App\Http\Controllers\Api\StudentResultController::class, 'index']);
+
+    // Phase 10: Timetable & Scheduling
+    Route::apiResource('timetable/rooms', \App\Http\Controllers\Api\RoomController::class);
+    Route::get('timetable/entries', [\App\Http\Controllers\Api\TimetableController::class, 'index']);
+    Route::post('timetable/entries', [\App\Http\Controllers\Api\TimetableController::class, 'store']);
+    Route::put('timetable/entries/{timetableEntry}', [\App\Http\Controllers\Api\TimetableController::class, 'update']);
+    Route::delete('timetable/entries/{timetableEntry}', [\App\Http\Controllers\Api\TimetableController::class, 'destroy']);
+    Route::get('student/my-timetable', [\App\Http\Controllers\Api\StudentTimetableController::class, 'index']);
+    Route::get('teacher/my-timetable', [\App\Http\Controllers\Api\TeacherTimetableController::class, 'index']);
+
+    // Phase 11: Notifications & Documents
+    Route::get('notifications', [\App\Http\Controllers\Api\NotificationController::class, 'index']);
+    Route::get('notifications/unread-count', [\App\Http\Controllers\Api\NotificationController::class, 'unreadCount']);
+    Route::post('notifications/mark-all-as-read', [\App\Http\Controllers\Api\NotificationController::class, 'markAllAsRead']);
+    Route::post('notifications/{id}/mark-as-read', [\App\Http\Controllers\Api\NotificationController::class, 'markAsRead']);
+
+    Route::get('documents', [\App\Http\Controllers\Api\DocumentController::class, 'index']);
+    Route::post('documents', [\App\Http\Controllers\Api\DocumentController::class, 'store']);
+    Route::get('documents/{document}/download', [\App\Http\Controllers\Api\DocumentController::class, 'download']);
+    Route::post('documents/{document}/verify', [\App\Http\Controllers\Api\DocumentController::class, 'verify']);
+    Route::delete('documents/{document}', [\App\Http\Controllers\Api\DocumentController::class, 'destroy']);
+
+    // Phase 12: Reporting & Analytics
+    Route::get('reports/academic/performance/{unitId}', [\App\Http\Controllers\Api\ReportController::class, 'performance']);
+    Route::get('reports/academic/students/{studentId}/transcript', [\App\Http\Controllers\Api\ReportController::class, 'transcript']);
+    Route::get('reports/academic/attendance-deficit', [\App\Http\Controllers\Api\ReportController::class, 'attendanceDeficit']);
+    Route::get('reports/finance/collection', [\App\Http\Controllers\Api\ReportController::class, 'feeCollection']);
+    Route::get('reports/finance/defaulters', [\App\Http\Controllers\Api\ReportController::class, 'feeDefaulters']);
+    Route::get('reports/admissions/enrollment-stats', [\App\Http\Controllers\Api\ReportController::class, 'enrollmentStats']);
+    Route::get('reports/admissions/funnel', [\App\Http\Controllers\Api\ReportController::class, 'admissionsFunnel']);
+
+    // Phase 9: Admissions Management
+    Route::get('admissions/applications', [\App\Http\Controllers\Api\AdmissionApplicationController::class, 'index']);
+    Route::post('admissions/applications/{id}/review', [\App\Http\Controllers\Api\AdmissionApplicationController::class, 'review']);
+
+    // Phase 8: Finance & Fees
+    Route::get('finance/fee-structures', [\App\Http\Controllers\Api\FeeStructureController::class, 'index']);
+    Route::post('finance/fee-structures', [\App\Http\Controllers\Api\FeeStructureController::class, 'store']);
+    Route::get('finance/student-account/{studentId}', [\App\Http\Controllers\Api\StudentAccountController::class, 'show']);
+    Route::post('finance/invoices', [\App\Http\Controllers\Api\StudentAccountController::class, 'billStudent']);
+    Route::post('finance/payments', [\App\Http\Controllers\Api\PaymentController::class, 'store']);
 });

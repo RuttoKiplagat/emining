@@ -10,36 +10,36 @@ class IntakePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('intakes.view');
+        return $user->hasPermission('intakes.view');
     }
 
     public function view(User $user, Intake $intake): bool
     {
-        return $user->can('intakes.view');
+        return $user->hasPermission('intakes.view');
     }
 
     public function create(User $user): bool
     {
-        return $user->can('intakes.manage');
+        return $user->hasPermission('intakes.manage');
     }
 
     public function update(User $user, Intake $intake): bool
     {
-        return $user->can('intakes.manage');
+        return $user->hasPermission('intakes.manage');
     }
 
     public function delete(User $user, Intake $intake): bool
     {
-        return $user->can('intakes.manage');
+        return $user->hasPermission('intakes.manage');
     }
 
     public function restore(User $user, Intake $intake): bool
     {
-        return $user->can('intakes.manage');
+        return $user->hasPermission('intakes.manage');
     }
 
     public function forceDelete(User $user, Intake $intake): bool
     {
-        return $user->can('intakes.manage');
+        return $user->hasPermission('intakes.manage');
     }
 }

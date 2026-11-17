@@ -63,7 +63,11 @@ class AuthService
 
         return [
             'token' => $token,
-            'user' => $user->only(['id', 'username', 'name', 'email', 'is_active', 'last_login_at']),
+            'user' => array_merge(
+                $user->only(['id', 'username', 'name', 'email', 'is_active', 'last_login_at']),
+                ['student_profile_id' => $user->studentProfile?->id],
+                ['teacher_profile_id' => $user->teacherProfile?->id]
+            ),
             'roles' => $user->roles->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'slug' => $r->slug]),
             'permissions' => $user->getAllPermissions()->pluck('slug')->values()->all(),
         ];
@@ -84,7 +88,11 @@ class AuthService
     public function getAuthenticatedUser(User $user): array
     {
         return [
-            'user' => $user->only(['id', 'username', 'name', 'email', 'is_active', 'last_login_at']),
+            'user' => array_merge(
+                $user->only(['id', 'username', 'name', 'email', 'is_active', 'last_login_at']),
+                ['student_profile_id' => $user->studentProfile?->id],
+                ['teacher_profile_id' => $user->teacherProfile?->id]
+            ),
             'roles' => $user->roles->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'slug' => $r->slug]),
             'permissions' => $user->getAllPermissions()->pluck('slug')->values()->all(),
         ];

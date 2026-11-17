@@ -64,6 +64,7 @@ class Phase7GradingTest extends TestCase
             'name' => 'Test Class',
             'program_id' => $program->id,
             'academic_year_id' => $year->id,
+            'semester_id' => $sem->id,
             'intake_id' => $intake->id,
         ]);
 
@@ -91,13 +92,21 @@ class Phase7GradingTest extends TestCase
             'teacher_profile_id' => $teacher->id,
             'unit_id' => $unit->id,
             'semester_id' => $sem->id,
+            'academic_year_id' => $year->id,
             'class_group_id' => $classGroup->id,
+        ]);
+
+        $assessmentType = \App\Models\AssessmentType::create([
+            'name' => 'CAT',
+            'code' => 'CAT',
+            'default_weight' => 30,
+            'is_active' => true,
         ]);
 
         $assessment = Assessment::create([
             'teacher_assignment_id' => $assignment->id,
-            'assessment_type_id' => 1,
-            'name' => 'CAT 1',
+            'assessment_type_id' => $assessmentType->id,
+            'title' => 'CAT 1',
             'max_score' => 30,
             'weight' => 30,
             'status' => 'locked',
@@ -233,3 +242,4 @@ class Phase7GradingTest extends TestCase
         $this->assertEquals(round(30/9, 2), round($summary2->cumulative_gpa, 2));
     }
 }
+

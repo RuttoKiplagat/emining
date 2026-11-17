@@ -15,9 +15,10 @@ class UnitResource extends JsonResource
             'code' => $this->code,
             'name' => $this->name,
             'description' => $this->description,
-            'credit_hours' => $this->credit_hours,
+            'credit_hours' => (int) $this->credit_hours,
             'type' => $this->type,
-            'is_active' => $this->is_active,
+            'is_active' => (bool) $this->is_active,
+            'department' => new DepartmentResource($this->whenLoaded('department')),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

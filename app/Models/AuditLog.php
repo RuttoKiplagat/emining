@@ -27,6 +27,7 @@ class AuditLog extends Model
         'ip_address',
         'user_agent',
         'url',
+        'created_at',
     ];
 
     /**
@@ -38,6 +39,43 @@ class AuditLog extends Model
         'old_values' => 'array',
         'new_values' => 'array',
     ];
+
+    /**
+     * Redact sensitive fields from old_values.
+     */
+    public function getOldValuesAttribute($value): ?array
+    {
+        if (is_null($value)) return null;
+        $data = is_array($value) ? $value : json_decode($value, true);
+        return $this->redactSensitive($data);
+    }
+
+    /**
+     * Redact sensitive fields from new_values.
+     */
+    public function getNewValuesAttribute($value): ?array
+    {
+        if (is_null($value)) return null;
+        $data = is_array($value) ? $value : json_decode($value, true);
+        return $this->redactSensitive($data);
+    }
+
+    /**
+     * Recursively mask sensitive values.
+     */
+    protected function redactSensitive(?array $data): ?array
+    {
+        if (!$data) return $data;
+        $sensitiveKeys = ['password', 'password_hash', 'remember_token', 'token', 'access_token', 'secret', 'password_confirmation'];
+        foreach ($data as $k => $v) {
+            if (in_array(strtolower((string)$k), $sensitiveKeys, true)) {
+                $data[$k] = '********';
+            } elseif (is_array($v)) {
+                $data[$k] = $this->redactSensitive($v);
+            }
+        }
+        return $data;
+    }
 
     /**
      * Indicates if the model should be timestamped.

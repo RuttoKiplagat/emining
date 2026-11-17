@@ -14,10 +14,18 @@ class UnitRegistrationController extends Controller
 {
     public function __construct(private UnitRegistrationService $registrationService) {}
 
-    public function index()
+    public function index(Request $request)
     {
         $this->authorize('viewAny', UnitRegistration::class);
-        $registrations = UnitRegistration::with(['studentProfile', 'items.unit'])->paginate();
+        $user = $request->user();
+        
+        $query = UnitRegistration::with(['studentProfile', 'items.unit']);
+        
+        if (!$user->hasPermission('registrations.view_all')) {
+            $query->where('student_profile_id', $user->studentProfile?->id);
+        }
+        
+        $registrations = $query->paginate();
         return UnitRegistrationResource::collection($registrations)->additional(['success' => true, 'message' => 'Registrations retrieved successfully.']);
     }
 

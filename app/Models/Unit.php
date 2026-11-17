@@ -34,4 +34,14 @@ class Unit extends Model
     {
         return $this->belongsToMany(Unit::class, 'unit_prerequisites', 'unit_id', 'prerequisite_unit_id');
     }
+
+    public function teacherAssignments()
+    {
+        return $this->hasMany(TeacherAssignment::class);
+    }
+
+    public function registrationItems()
+    {
+        return $this->hasMany(UnitRegistrationItem::class);
+    }
 }

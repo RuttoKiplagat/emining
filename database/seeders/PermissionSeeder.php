@@ -42,6 +42,14 @@ class PermissionSeeder extends Seeder
             ['name' => 'View Units', 'slug' => 'units.view', 'group' => 'units'],
             ['name' => 'Manage Units', 'slug' => 'units.manage', 'group' => 'units'],
 
+            // Academic Calendar
+            ['name' => 'View Academic Years', 'slug' => 'academic_years.view', 'group' => 'academic'],
+            ['name' => 'Manage Academic Years', 'slug' => 'academic_years.manage', 'group' => 'academic'],
+            ['name' => 'View Semesters', 'slug' => 'semesters.view', 'group' => 'academic'],
+            ['name' => 'Manage Semesters', 'slug' => 'semesters.manage', 'group' => 'academic'],
+            ['name' => 'View Intakes', 'slug' => 'intakes.view', 'group' => 'academic'],
+            ['name' => 'Manage Intakes', 'slug' => 'intakes.manage', 'group' => 'academic'],
+
             // Unit Registration
             ['name' => 'View All Registrations', 'slug' => 'registrations.view_all', 'group' => 'registrations'],
             ['name' => 'Manage Registrations', 'slug' => 'registrations.manage', 'group' => 'registrations'],
@@ -112,6 +120,9 @@ class PermissionSeeder extends Seeder
                 'departments.view', 'departments.manage',
                 'programs.view', 'programs.manage',
                 'units.view', 'units.manage',
+                'academic_years.view', 'academic_years.manage',
+                'semesters.view', 'semesters.manage',
+                'intakes.view', 'intakes.manage',
                 'registrations.view_all', 'registrations.manage',
                 'attendance.view_all',
                 'assessments.view_all',
@@ -129,6 +140,9 @@ class PermissionSeeder extends Seeder
                 'departments.view',
                 'programs.view', 'programs.manage',
                 'units.view', 'units.manage',
+                'academic_years.view', 'academic_years.manage',
+                'semesters.view', 'semesters.manage',
+                'intakes.view', 'intakes.manage',
                 'registrations.view_all', 'registrations.manage', 'registrations.register_own',
                 'attendance.view_all',
                 'assessments.view_all',

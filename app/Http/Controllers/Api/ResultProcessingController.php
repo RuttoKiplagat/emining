@@ -24,7 +24,7 @@ class ResultProcessingController extends Controller
     public function processSemesterUnit(Request $request)
     {
         // Require explicit permission, e.g. results.process
-        if (!$request->user()->can('results.process')) {
+        if (!$request->user()->hasPermission('results.process')) {
             abort(403);
         }
 

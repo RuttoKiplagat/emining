@@ -7,7 +7,9 @@ use App\Models\User;
 
 class UnitRegistrationPolicy
 {
-    public function viewAny(User $user) { return $user->hasPermission('registrations.view_all'); }
+    public function viewAny(User $user) { 
+        return $user->hasPermission('registrations.view_all') || $user->hasPermission('registrations.register_own'); 
+    }
     public function view(User $user, UnitRegistration $unitRegistration) {
         if ($user->hasPermission('registrations.view_all')) return true;
         if ($user->hasPermission('registrations.register_own') && $user->studentProfile && $user->studentProfile->id === $unitRegistration->student_profile_id) return true;

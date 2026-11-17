@@ -29,4 +29,9 @@ class Program extends Model
     {
         return $this->belongsTo(Department::class);
     }
+
+    public function studentProfiles()
+    {
+        return $this->hasMany(StudentProfile::class);
+    }
 }

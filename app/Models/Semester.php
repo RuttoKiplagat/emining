@@ -32,4 +32,14 @@ class Semester extends Model
     {
         return $this->belongsTo(AcademicYear::class);
     }
+
+    public function classes()
+    {
+        return $this->hasMany(ClassGroup::class, 'semester_id');
+    }
+
+    public function unitRegistrations()
+    {
+        return $this->hasMany(UnitRegistration::class, 'semester_id');
+    }
 }

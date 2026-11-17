@@ -10,36 +10,36 @@ class UnitPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('units.view');
+        return $user->hasPermission('units.view');
     }
 
     public function view(User $user, Unit $unit): bool
     {
-        return $user->can('units.view');
+        return $user->hasPermission('units.view');
     }
 
     public function create(User $user): bool
     {
-        return $user->can('units.manage');
+        return $user->hasPermission('units.manage');
     }
 
     public function update(User $user, Unit $unit): bool
     {
-        return $user->can('units.manage');
+        return $user->hasPermission('units.manage');
     }
 
     public function delete(User $user, Unit $unit): bool
     {
-        return $user->can('units.manage');
+        return $user->hasPermission('units.manage');
     }
 
     public function restore(User $user, Unit $unit): bool
     {
-        return $user->can('units.manage');
+        return $user->hasPermission('units.manage');
     }
 
     public function forceDelete(User $user, Unit $unit): bool
     {
-        return $user->can('units.manage');
+        return $user->hasPermission('units.manage');
     }
 }
