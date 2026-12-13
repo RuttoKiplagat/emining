@@ -1,97 +1,105 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
-use App\Models\Program;
 use App\Http\Requests\StoreProgramRequest;
 use App\Http\Requests\UpdateProgramRequest;
+use App\Http\Requests\UpdateProgramStatusRequest;
 use App\Http\Resources\ProgramResource;
+use App\Models\Program;
+use App\Services\ProgramService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ProgramController extends Controller
 {
+    public function __construct(protected ProgramService $programService) {}
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', Program::class);
 
-        $query = Program::query()
-            ->with('department')
-            ->withCount('studentProfiles');
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'department_id' => ['nullable', 'integer', 'min:1'],
+            'status' => ['nullable', 'string', 'in:all,active,inactive'],
+            'is_active' => ['nullable'],
+            'level' => ['nullable', 'string', 'max:100'],
+            'all' => ['nullable'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
 
-        if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%")
-                  ->orWhere('level', 'like', "%{$search}%");
-            });
-        }
+        $result = $this->programService->list($validated);
 
-        if ($deptId = $request->query('department_id')) {
-            $query->where('department_id', $deptId);
-        }
-
-        if ($request->boolean('all')) {
-            return ProgramResource::collection($query->orderBy('name')->get());
-        }
-
-        $perPage = (int) $request->query('per_page', 15);
-        return ProgramResource::collection($query->latest()->paginate($perPage));
+        return ProgramResource::collection($result['items'])
+            ->additional(['stats' => $result['stats']]);
     }
 
-    public function store(StoreProgramRequest $request)
+    public function store(StoreProgramRequest $request): JsonResponse
     {
         $this->authorize('create', Program::class);
 
-        $program = DB::transaction(function () use ($request) {
-            return Program::create($request->validated());
-        });
+        $program = $this->programService->create($request->validated());
 
-        $program->load('department');
-        $program->loadCount('studentProfiles');
-        return new ProgramResource($program);
+        return (new ProgramResource($program))
+            ->additional(['message' => 'Program created successfully'])
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function show(Program $program)
+    public function show(Program $program): ProgramResource
     {
         $this->authorize('view', $program);
-        $program->load('department');
-        $program->loadCount('studentProfiles');
-        return new ProgramResource($program);
+
+        $detailed = $this->programService->loadDetails($program);
+
+        return new ProgramResource($detailed);
     }
 
-    public function update(UpdateProgramRequest $request, Program $program)
+    public function update(UpdateProgramRequest $request, Program $program): ProgramResource
     {
         $this->authorize('update', $program);
 
-        DB::transaction(function () use ($request, $program) {
-            $program->update($request->validated());
-        });
+        $updated = $this->programService->update($program, $request->validated());
 
-        $program->load('department');
-        $program->loadCount('studentProfiles');
-        return new ProgramResource($program);
+        return (new ProgramResource($updated))
+            ->additional(['message' => 'Program updated successfully']);
     }
 
-    public function destroy(Program $program)
+    public function updateStatus(UpdateProgramStatusRequest $request, Program $program): ProgramResource
+    {
+        $this->authorize('update', $program);
+
+        $isActive = (bool) $request->validated('is_active');
+        $updated = $this->programService->setActiveStatus($program, $isActive);
+
+        return (new ProgramResource($updated))
+            ->additional([
+                'message' => $isActive
+                    ? 'Program activated successfully'
+                    : 'Program deactivated successfully',
+            ]);
+    }
+
+    public function destroy(Program $program): JsonResponse
     {
         $this->authorize('delete', $program);
 
-        // Safeguard: prevent deletion if dependent student records exist
-        if ($program->studentProfiles()->exists()) {
+        $dependency = $this->programService->checkDeletionDependencies($program);
+        if ($dependency['blocked']) {
             return response()->json([
-                'message' => 'Cannot delete program: active students are enrolled in this program. Please reassign students first.',
-                'errors' => ['program' => ['Cannot delete program with enrolled students.']]
+                'message' => $dependency['reason'],
+                'errors' => ['program' => [$dependency['field_error']]],
             ], 422);
         }
 
-        DB::transaction(function () use ($program) {
-            $program->delete();
-        });
+        $this->programService->delete($program);
 
         return response()->json([
             'success' => true,
-            'message' => 'Program deleted successfully'
+            'message' => 'Program deleted successfully',
         ]);
     }
 }

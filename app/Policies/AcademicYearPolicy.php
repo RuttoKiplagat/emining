@@ -4,18 +4,17 @@ namespace App\Policies;
 
 use App\Models\AcademicYear;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class AcademicYearPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermission('academic_years.view');
+        return $user->hasAnyPermission(['academic_years.view', 'registrations.register_own']);
     }
 
     public function view(User $user, AcademicYear $academicYear): bool
     {
-        return $user->hasPermission('academic_years.view');
+        return $user->hasAnyPermission(['academic_years.view', 'registrations.register_own']);
     }
 
     public function create(User $user): bool

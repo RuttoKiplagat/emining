@@ -66,16 +66,37 @@ class TeacherService
     public function updateTeacher(TeacherProfile $teacher, array $data, User $updatedBy = null): TeacherProfile
     {
         return DB::transaction(function () use ($teacher, $data, $updatedBy) {
-            // Defense in Depth: Restrict administrative fields for non-admins
-            if ($updatedBy && !$updatedBy->hasPermission('teachers.manage')) {
-                unset($data['employee_number'], $data['status'], $data['department_ids'], $data['user_id']);
+            // Defense in Depth: Positive allowlist for self-service teacher profile updates
+            if ($updatedBy && ! $updatedBy->hasPermission('teachers.manage')) {
+                $data = \Illuminate\Support\Arr::only($data, [
+                    'first_name',
+                    'last_name',
+                    'other_names',
+                    'phone',
+                    'alternative_phone',
+                    'address',
+                    'specialization',
+                    'qualification',
+                ]);
             }
 
             $teacher->update($data);
-            
+
             // Sync departments if provided
             if (isset($data['department_ids']) && is_array($data['department_ids'])) {
                 $teacher->departments()->sync($data['department_ids']);
+            }
+
+            $newStatus = $teacher->status instanceof TeacherStatus
+                ? $teacher->status->value
+                : (string) $teacher->status;
+
+            if ($newStatus === TeacherStatus::TERMINATED->value && $teacher->user_id) {
+                $linkedUser = User::whereKey($teacher->user_id)->lockForUpdate()->first();
+                if ($linkedUser) {
+                    $linkedUser->update(['is_active' => false]);
+                    $linkedUser->tokens()->delete();
+                }
             }
 
             return $teacher->fresh('departments');

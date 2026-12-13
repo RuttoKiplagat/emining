@@ -1,16 +1,27 @@
 <?php
 namespace App\Services;
 
-use App\Models\User;
+use App\Enums\EnrollmentStatus;
+use App\Enums\StudentStatus;
+use App\Models\AssessmentScore;
+use App\Models\AttendanceRecord;
+use App\Models\ExamMark;
+use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\Role;
-use App\Models\StudentProfile;
+use App\Models\StudentAccount;
+use App\Models\StudentEnrollment;
 use App\Models\StudentGuardian;
+use App\Models\StudentProfile;
 use App\Models\StudentStatusHistory;
+use App\Models\StudentUnitResult;
+use App\Models\UnitRegistration;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use App\Enums\StudentStatus;
-use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class StudentService
 {
@@ -22,23 +33,29 @@ class StudentService
         $year = $year ?? Carbon::now()->format('Y');
 
         return DB::transaction(function () use ($year) {
-            // Lock the latest student profile for the given year to safely increment
-            $latestStudent = StudentProfile::where('admission_number', 'like', "EMI/{$year}/%")
+            $prefix = "EMI/{$year}/";
+            $existingAdmissions = StudentProfile::withTrashed()
+                ->where('admission_number', 'like', "{$prefix}%")
                 ->lockForUpdate()
-                ->orderBy('id', 'desc')
-                ->first();
+                ->pluck('admission_number');
 
-            $sequence = 1;
-
-            if ($latestStudent) {
-                // Extract sequence from EMI/2026/001
-                $parts = explode('/', $latestStudent->admission_number);
-                if (count($parts) === 3) {
-                    $sequence = (int) $parts[2] + 1;
+            $sequence = 0;
+            foreach ($existingAdmissions as $adm) {
+                $parts = explode('/', (string) $adm);
+                if (count($parts) === 3 && ctype_digit($parts[2])) {
+                    $sequence = max($sequence, (int) $parts[2]);
                 }
             }
 
-            return sprintf("EMI/%s/%03d", $year, $sequence);
+            do {
+                $sequence++;
+                $candidate = sprintf('EMI/%s/%03d', $year, $sequence);
+            } while (
+                StudentProfile::withTrashed()->where('admission_number', $candidate)->exists()
+                || User::withTrashed()->where('username', $candidate)->exists()
+            );
+
+            return $candidate;
         });
     }
 
@@ -101,6 +118,9 @@ class StudentService
                 'changed_by' => $createdBy?->id,
             ]);
 
+            // 6. Auto-provision authoritative financial account
+            app(StudentAccountService::class)->ensureAccountForStudent($profile->id, $createdBy);
+
             return $profile->load('user', 'guardians', 'program', 'intake');
         });
     }
@@ -111,32 +131,167 @@ class StudentService
     public function updateStudent(StudentProfile $student, array $data, User $updatedBy = null): StudentProfile
     {
         return DB::transaction(function () use ($student, $data, $updatedBy) {
-            // Defense in Depth: Restrict administrative fields for non-admins
-            if ($updatedBy && !$updatedBy->hasPermission('students.update')) {
-                unset($data['program_id'], $data['intake_id'], $data['status'], $data['status_reason'], $data['admission_number'], $data['user_id']);
+            $locked = StudentProfile::where('id', $student->id)->lockForUpdate()->firstOrFail();
+
+            // Defense in Depth: Positive allowlist for self-service student updates
+            if ($updatedBy && ! $updatedBy->hasPermission('students.update')) {
+                $data = \Illuminate\Support\Arr::only($data, [
+                    'first_name',
+                    'last_name',
+                    'other_names',
+                    'phone',
+                    'alternative_phone',
+                    'address',
+                ]);
             }
 
-            // Check status change
-            if (isset($data['status']) && $data['status'] !== $student->status->value) {
-                $student->statusHistories()->create([
-                    'old_status' => $student->status->value,
+            // Prevent silently diverging StudentProfile.program_id from active StudentEnrollment
+            if (isset($data['program_id']) && (int) $data['program_id'] !== (int) $locked->program_id) {
+                $conflictingEnrollment = StudentEnrollment::where('student_profile_id', $locked->id)
+                    ->whereIn('status', [EnrollmentStatus::ACTIVE->value, EnrollmentStatus::PENDING->value])
+                    ->where('program_id', '!=', (int) $data['program_id'])
+                    ->exists();
+
+                if ($conflictingEnrollment) {
+                    throw ValidationException::withMessages([
+                        'program_id' => 'Cannot change student program while an active or pending enrollment exists for another program. Update the enrollment record instead.',
+                    ]);
+                }
+
+                // Clear active class pivots that belong to a different program
+                $mismatchedClassIds = $locked->classes()
+                    ->where('classes.program_id', '!=', (int) $data['program_id'])
+                    ->wherePivot('status', 'active')
+                    ->pluck('classes.id')
+                    ->all();
+                foreach ($mismatchedClassIds as $oldClassId) {
+                    $locked->classes()->updateExistingPivot($oldClassId, ['status' => 'dropped']);
+                }
+            }
+
+            $oldStatusValue = $locked->status instanceof StudentStatus
+                ? $locked->status->value
+                : (string) $locked->status;
+
+            // Check status change & synchronize active cohorts/enrollments cleanly
+            if (isset($data['status']) && $data['status'] !== $oldStatusValue) {
+                $locked->statusHistories()->create([
+                    'old_status' => $oldStatusValue,
                     'new_status' => $data['status'],
                     'reason' => $data['status_reason'] ?? 'Status updated',
                     'changed_by' => $updatedBy?->id,
                 ]);
-            }
 
-            $student->update($data);
-            
-            // Sync guardians if provided
-            if (isset($data['guardians']) && is_array($data['guardians'])) {
-                $student->guardians()->delete(); // Wipe old and recreate for simplicity, or sync carefully
-                foreach ($data['guardians'] as $guardian) {
-                    $student->guardians()->create($guardian);
+                if (in_array($data['status'], [
+                    StudentStatus::DEFERRED->value,
+                    StudentStatus::SUSPENDED->value,
+                    StudentStatus::WITHDRAWN->value,
+                    StudentStatus::GRADUATED->value,
+                ], true)) {
+                    $activePivotClassIds = $locked->classes()
+                        ->wherePivot('status', 'active')
+                        ->pluck('classes.id')
+                        ->all();
+                    foreach ($activePivotClassIds as $cid) {
+                        $locked->classes()->updateExistingPivot($cid, ['status' => 'dropped']);
+                    }
+
+                    $targetEnrollmentStatus = match ($data['status']) {
+                        StudentStatus::DEFERRED->value => EnrollmentStatus::DEFERRED->value,
+                        StudentStatus::SUSPENDED->value => EnrollmentStatus::SUSPENDED->value,
+                        StudentStatus::WITHDRAWN->value => EnrollmentStatus::WITHDRAWN->value,
+                        StudentStatus::GRADUATED->value => EnrollmentStatus::COMPLETED->value,
+                        default => null,
+                    };
+
+                    if ($targetEnrollmentStatus) {
+                        $activeEnrollments = StudentEnrollment::where('student_profile_id', $locked->id)
+                            ->whereIn('status', [EnrollmentStatus::ACTIVE->value, EnrollmentStatus::PENDING->value])
+                            ->lockForUpdate()
+                            ->get();
+
+                        foreach ($activeEnrollments as $enr) {
+                            $enrStatus = $enr->status instanceof EnrollmentStatus ? $enr->status : EnrollmentStatus::tryFrom((string) $enr->status);
+                            // Pending enrollments cannot jump directly to completed -> withdraw instead
+                            $resolvedTarget = ($enrStatus === EnrollmentStatus::PENDING && $targetEnrollmentStatus === EnrollmentStatus::COMPLETED->value)
+                                ? EnrollmentStatus::WITHDRAWN->value
+                                : $targetEnrollmentStatus;
+
+                            $enr->update([
+                                'status' => $resolvedTarget,
+                                'remarks' => $data['status_reason'] ?? "Synced from student status ({$data['status']})",
+                                'updated_by' => $updatedBy?->id,
+                            ]);
+                        }
+                    }
                 }
             }
 
-            return $student->fresh(['guardians', 'program', 'intake']);
+            $locked->update($data);
+
+            // Sync guardians if provided
+            if (isset($data['guardians']) && is_array($data['guardians'])) {
+                $locked->guardians()->delete();
+                foreach ($data['guardians'] as $guardian) {
+                    $locked->guardians()->create($guardian);
+                }
+            }
+
+            return $locked->fresh(['guardians', 'program', 'intake']);
+        });
+    }
+
+    /**
+     * Safely soft-delete an isolated student profile while protecting enrollment and academic history.
+     */
+    public function deleteStudent(StudentProfile $student): void
+    {
+        DB::transaction(function () use ($student) {
+            $locked = StudentProfile::where('id', $student->id)->lockForUpdate()->firstOrFail();
+
+            $hasNonZeroFinancialAccount = StudentAccount::withTrashed()
+                ->where('student_profile_id', $locked->id)
+                ->where(function ($q) {
+                    $q->where('total_billed', '>', 0)
+                        ->orWhere('total_paid', '>', 0)
+                        ->orWhere('balance', '!=', 0)
+                        ->orWhere('credit_balance', '>', 0);
+                })
+                ->exists();
+
+            $hasAcademicOrFinancialLinks = StudentEnrollment::where('student_profile_id', $locked->id)->exists()
+                || UnitRegistration::where('student_profile_id', $locked->id)->exists()
+                || AttendanceRecord::where('student_profile_id', $locked->id)->exists()
+                || AssessmentScore::where('student_profile_id', $locked->id)->exists()
+                || StudentUnitResult::where('student_profile_id', $locked->id)->exists()
+                || ExamMark::where('student_profile_id', $locked->id)->exists()
+                || Invoice::where('student_profile_id', $locked->id)->exists()
+                || Payment::where('student_profile_id', $locked->id)->exists()
+                || $hasNonZeroFinancialAccount;
+
+            if ($hasAcademicOrFinancialLinks) {
+                throw ValidationException::withMessages([
+                    'student' => 'Cannot delete student with enrollment, registration, academic, or financial records. Update student status to withdrawn instead.',
+                ]);
+            }
+
+            // Close any isolated class cohort memberships cleanly before soft-deleting
+            DB::table('class_student')
+                ->where('student_profile_id', $locked->id)
+                ->where('status', 'active')
+                ->update(['status' => 'dropped', 'updated_at' => now()]);
+
+            StudentAccount::where('student_profile_id', $locked->id)->delete();
+
+            if ($locked->user_id) {
+                $linkedUser = User::whereKey($locked->user_id)->lockForUpdate()->first();
+                if ($linkedUser) {
+                    $linkedUser->update(['is_active' => false]);
+                    $linkedUser->tokens()->delete();
+                }
+            }
+
+            $locked->delete();
         });
     }
 }

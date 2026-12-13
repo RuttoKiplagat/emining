@@ -60,7 +60,7 @@ class Phase4RegistrationTest extends TestCase
         $dept = Department::factory()->create();
         $program = Program::factory()->create(['department_id' => $dept->id]);
         $year = AcademicYear::factory()->create();
-        $sem = Semester::factory()->create();
+        $sem = Semester::factory()->create(['academic_year_id' => $year->id]);
 
         $response = $this->actingAs($admin)->postJson('/api/classes', [
             'name' => 'BSc Y1S1',
@@ -109,7 +109,7 @@ class Phase4RegistrationTest extends TestCase
         $studentProfile = StudentProfile::factory()->create(['user_id' => $studentUser->id, 'program_id' => $program->id]);
         
         $year = AcademicYear::factory()->create();
-        $sem = Semester::factory()->create();
+        $sem = Semester::factory()->create(['academic_year_id' => $year->id]);
         $unit = Unit::factory()->create(['department_id' => $dept->id]);
 
         $response = $this->actingAs($studentUser)->postJson('/api/unit-registrations', [
@@ -136,7 +136,7 @@ class Phase4RegistrationTest extends TestCase
         $studentProfile2 = StudentProfile::factory()->create(['user_id' => $studentUser2->id, 'program_id' => $program->id]);
         
         $year = AcademicYear::factory()->create();
-        $sem = Semester::factory()->create();
+        $sem = Semester::factory()->create(['academic_year_id' => $year->id]);
         $unit = Unit::factory()->create(['department_id' => $dept->id]);
 
         // Student 1 tries to register Student 2
@@ -158,7 +158,7 @@ class Phase4RegistrationTest extends TestCase
         $studentProfile = StudentProfile::factory()->create(['user_id' => $studentUser->id, 'program_id' => $program->id]);
         
         $year = AcademicYear::factory()->create();
-        $sem = Semester::factory()->create();
+        $sem = Semester::factory()->create(['academic_year_id' => $year->id]);
         
         $unit1 = Unit::factory()->create(['department_id' => $dept->id]);
         $unit2 = Unit::factory()->create(['department_id' => $dept->id]);

@@ -1,9 +1,9 @@
 <?php
 
-\ = 'c:/xampp/htdocs/emining/database/migrations';
-\ = 'c:/xampp/htdocs/emining/app/Models';
+$migrationsPath = 'c:/xampp/htdocs/emining/database/migrations';
+$modelsPath = 'c:/xampp/htdocs/emining/app/Models';
 
-\ = <<<PHP
+$migrationContent = <<<'PHP'
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -14,27 +14,27 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('admission_applications', function (Blueprint \) {
-            \->id();
-            \->string('first_name', 100);
-            \->string('last_name', 100);
-            \->string('middle_name', 100)->nullable();
-            \->string('email', 150)->nullable();
-            \->string('phone', 50);
-            \->date('dob');
-            \->enum('gender', ['Male', 'Female', 'Other']);
-            \->string('national_id', 50)->nullable();
-            \->text('address')->nullable();
-            \->foreignId('program_id')->constrained('programs')->onDelete('cascade');
-            \->foreignId('intake_id')->constrained('intakes')->onDelete('cascade');
-            \->enum('status', ['pending', 'under_review', 'approved', 'rejected'])->default('pending');
-            \->timestamp('application_date')->useCurrent();
-            \->foreignId('reviewed_by')->nullable()->constrained('users')->onDelete('set null');
-            \->timestamp('review_date')->nullable();
-            \->text('remarks')->nullable();
-            \->foreignId('created_student_id')->nullable()->constrained('student_profiles')->onDelete('set null');
-            \->timestamps();
-            \->softDeletes();
+        Schema::create('admission_applications', function (Blueprint $table) {
+            $table->id();
+            $table->string('first_name', 100);
+            $table->string('last_name', 100);
+            $table->string('middle_name', 100)->nullable();
+            $table->string('email', 150)->nullable();
+            $table->string('phone', 50);
+            $table->date('dob');
+            $table->enum('gender', ['Male', 'Female', 'Other']);
+            $table->string('national_id', 50)->nullable();
+            $table->text('address')->nullable();
+            $table->foreignId('program_id')->constrained('programs')->onDelete('cascade');
+            $table->foreignId('intake_id')->constrained('intakes')->onDelete('cascade');
+            $table->enum('status', ['pending', 'under_review', 'approved', 'rejected'])->default('pending');
+            $table->timestamp('application_date')->useCurrent();
+            $table->foreignId('reviewed_by')->nullable()->constrained('users')->onDelete('set null');
+            $table->timestamp('review_date')->nullable();
+            $table->text('remarks')->nullable();
+            $table->foreignId('created_student_id')->nullable()->constrained('student_profiles')->onDelete('set null');
+            $table->timestamps();
+            $table->softDeletes();
         });
     }
 
@@ -45,10 +45,14 @@ return new class extends Migration
 };
 PHP;
 
-\ = time();
-file_put_contents(\ . '/' . date('Y_m_d_His', \) . '_create_admission_applications_table.php', \);
+$timestamp = time();
+$migrationFile = $migrationsPath . '/' . date('Y_m_d_His', $timestamp) . '_create_admission_applications_table.php';
 
-\ = <<<PHP
+if (file_put_contents($migrationFile, $migrationContent) === false) {
+    exit("Error: Failed to write {$migrationFile}\n");
+}
+
+$modelContent = <<<'PHP'
 <?php
 
 namespace App\Models;
@@ -62,26 +66,30 @@ class AdmissionApplication extends Model
 {
     use SoftDeletes, HasFactory, Auditable;
 
-    protected \ = [
+    protected $fillable = [
         'first_name', 'last_name', 'middle_name', 'email', 'phone', 'dob',
         'gender', 'national_id', 'address', 'program_id', 'intake_id',
         'status', 'application_date', 'reviewed_by', 'review_date', 'remarks',
-        'created_student_id'
+        'created_student_id',
     ];
 
-    protected \ = [
+    protected $casts = [
         'dob' => 'date',
         'application_date' => 'datetime',
         'review_date' => 'datetime',
     ];
 
-    public function program() { return \->belongsTo(Program::class); }
-    public function intake() { return \->belongsTo(Intake::class); }
-    public function reviewer() { return \->belongsTo(User::class, 'reviewed_by'); }
-    public function student() { return \->belongsTo(StudentProfile::class, 'created_student_id'); }
+    public function program() { return $this->belongsTo(Program::class); }
+    public function intake() { return $this->belongsTo(Intake::class); }
+    public function reviewer() { return $this->belongsTo(User::class, 'reviewed_by'); }
+    public function student() { return $this->belongsTo(StudentProfile::class, 'created_student_id'); }
 }
 PHP;
 
-file_put_contents(\ . '/AdmissionApplication.php', \);
+$modelFile = $modelsPath . '/AdmissionApplication.php';
+
+if (file_put_contents($modelFile, $modelContent) === false) {
+    exit("Error: Failed to write {$modelFile}\n");
+}
 
 echo "Phase 9 Migrations and Models generated successfully.\n";

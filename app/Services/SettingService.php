@@ -14,8 +14,7 @@ class SettingService
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $setting = Setting::where('key', $key)->first();
-        return $setting ? $setting->value : $default;
+        return Setting::get($key, $default);
     }
 
     /**

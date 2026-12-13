@@ -5,7 +5,7 @@ class StoreTeacherRequest extends FormRequest {
     public function authorize(): bool { return true; }
     public function rules(): array {
         return [
-            "employee_number" => "required|string|unique:teacher_profiles,employee_number",
+            "employee_number" => "required|string|unique:teacher_profiles,employee_number|unique:users,username",
             "first_name" => "required|string|max:100",
             "last_name" => "required|string|max:100",
             "other_names" => "nullable|string|max:100",

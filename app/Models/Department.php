@@ -37,4 +37,10 @@ class Department extends Model
     {
         return $this->hasMany(Unit::class);
     }
+
+    public function teachers()
+    {
+        return $this->belongsToMany(TeacherProfile::class, 'department_teacher', 'department_id', 'teacher_id')
+            ->withTimestamps();
+    }
 }

@@ -50,7 +50,11 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => (static function (): int {
+        $minutes = (int) env('SANCTUM_EXPIRATION', 1440);
+
+        return $minutes > 0 ? $minutes : 1440;
+    })(),
 
     /*
     |--------------------------------------------------------------------------

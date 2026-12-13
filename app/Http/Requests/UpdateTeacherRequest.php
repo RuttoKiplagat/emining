@@ -4,7 +4,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use App\Enums\TeacherStatus;
 use Illuminate\Validation\Rules\Enum;
 class UpdateTeacherRequest extends FormRequest {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool {
+        return $this->user()?->can('update', $this->route('teacher')) ?? false;
+    }
     public function rules(): array {
         $teacherId = $this->route("teacher")->user_id;
         $profileId = $this->route("teacher")->id;

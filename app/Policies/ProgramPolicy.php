@@ -10,12 +10,12 @@ class ProgramPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermission('programs.view');
+        return $user->hasPermission('programs.view') || $user->hasPermission('programs.manage');
     }
 
     public function view(User $user, Program $program): bool
     {
-        return $user->hasPermission('programs.view');
+        return $user->hasPermission('programs.view') || $user->hasPermission('programs.manage');
     }
 
     public function create(User $user): bool

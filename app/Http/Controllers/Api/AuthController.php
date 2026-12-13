@@ -11,10 +11,10 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Services\AuthService;
 use App\Traits\ApiResponse;
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Auth\AuthenticationException;
 use Exception;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
@@ -43,8 +43,11 @@ class AuthController extends Controller
         } catch (AuthenticationException $e) {
             return $this->errorResponse($e->getMessage(), 401);
         } catch (Exception $e) {
-            $code = $e->getCode() ?: 400;
-            return $this->errorResponse($e->getMessage(), $code);
+            $rawCode = $e->getCode();
+            $code = is_int($rawCode) && $rawCode >= 400 && $rawCode < 600 ? $rawCode : 400;
+            $message = ($code >= 400 && $code < 500) ? $e->getMessage() : 'Authentication service error.';
+
+            return $this->errorResponse($message, $code);
         }
     }
 
@@ -54,6 +57,7 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $this->authService->logout($request->user());
+
         return $this->successResponse(null, 'Logout successful');
     }
 
@@ -63,6 +67,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $this->authService->getAuthenticatedUser($request->user());
+
         return $this->successResponse($user, 'User details retrieved');
     }
 
@@ -77,6 +82,7 @@ class AuthController extends Controller
                 $request->validated('current_password'),
                 $request->validated('password')
             );
+
             return $this->successResponse(null, 'Password changed successfully');
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 400);
@@ -90,6 +96,7 @@ class AuthController extends Controller
     {
         try {
             $this->authService->sendPasswordResetLink($request->validated('email'));
+
             return $this->successResponse(null, 'Password reset link sent');
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 400);
@@ -107,6 +114,7 @@ class AuthController extends Controller
                 $request->validated('token'),
                 $request->validated('password')
             );
+
             return $this->successResponse(null, 'Password reset successfully');
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 400);

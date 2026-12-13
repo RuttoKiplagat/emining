@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AcademicYear;
 use App\Http\Requests\StoreAcademicYearRequest;
 use App\Http\Requests\UpdateAcademicYearRequest;
 use App\Http\Resources\AcademicYearResource;
+use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +20,7 @@ class AcademicYearController extends Controller
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('code', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%");
+                    ->orWhere('name', 'like', "%{$search}%");
             });
         }
 
@@ -28,7 +28,8 @@ class AcademicYearController extends Controller
             return AcademicYearResource::collection($query->orderByDesc('start_date')->get());
         }
 
-        $perPage = (int) $request->query('per_page', 15);
+        $perPage = max(1, min(100, (int) $request->query('per_page', 15)));
+
         return AcademicYearResource::collection($query->orderByDesc('start_date')->paginate($perPage));
     }
 
@@ -39,13 +40,15 @@ class AcademicYearController extends Controller
         $validated = $request->validated();
 
         $academicYear = DB::transaction(function () use ($validated) {
-            if (!empty($validated['is_current'])) {
+            if (! empty($validated['is_current'])) {
                 AcademicYear::where('is_current', true)->update(['is_current' => false]);
             }
+
             return AcademicYear::create($validated);
         });
 
         $academicYear->loadCount(['semesters', 'intakes']);
+
         return new AcademicYearResource($academicYear);
     }
 
@@ -53,6 +56,7 @@ class AcademicYearController extends Controller
     {
         $this->authorize('view', $academicYear);
         $academicYear->loadCount(['semesters', 'intakes']);
+
         return new AcademicYearResource($academicYear);
     }
 
@@ -62,8 +66,8 @@ class AcademicYearController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($request, $academicYear, $validated) {
-            if (!empty($validated['is_current'])) {
+        DB::transaction(function () use ($academicYear, $validated) {
+            if (! empty($validated['is_current'])) {
                 AcademicYear::where('id', '!=', $academicYear->id)
                     ->where('is_current', true)
                     ->update(['is_current' => false]);
@@ -72,6 +76,7 @@ class AcademicYearController extends Controller
         });
 
         $academicYear->loadCount(['semesters', 'intakes']);
+
         return new AcademicYearResource($academicYear);
     }
 
@@ -79,27 +84,54 @@ class AcademicYearController extends Controller
     {
         $this->authorize('delete', $academicYear);
 
-        if ($academicYear->semesters()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete academic year: it has associated semesters. Please remove or reassign semesters first.',
-                'errors' => ['academic_year' => ['Cannot delete academic year with associated semesters.']]
-            ], 422);
-        }
+        $errorPayload = DB::transaction(function () use ($academicYear) {
+            $locked = AcademicYear::whereKey($academicYear->id)->lockForUpdate()->firstOrFail();
 
-        if ($academicYear->intakes()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete academic year: it has associated intakes. Please remove or reassign intakes first.',
-                'errors' => ['academic_year' => ['Cannot delete academic year with associated intakes.']]
-            ], 422);
-        }
+            if ($locked->semesters()->exists()) {
+                return [
+                    'message' => 'Cannot delete academic year: it has associated semesters. Please remove or reassign semesters first.',
+                    'errors' => ['academic_year' => ['Cannot delete academic year with associated semesters.']],
+                ];
+            }
 
-        DB::transaction(function () use ($academicYear) {
-            $academicYear->delete();
+            if ($locked->intakes()->exists()) {
+                return [
+                    'message' => 'Cannot delete academic year: it has associated intakes. Please remove or reassign intakes first.',
+                    'errors' => ['academic_year' => ['Cannot delete academic year with associated intakes.']],
+                ];
+            }
+
+            if ($locked->feeStructures()->exists() || $locked->invoices()->exists()) {
+                return [
+                    'message' => 'Cannot delete academic year: it has associated fee structures or invoices.',
+                    'errors' => ['academic_year' => ['Cannot delete academic year with financial records.']],
+                ];
+            }
+
+            if (
+                \App\Models\StudentEnrollment::where('academic_year_id', $locked->id)->exists()
+                || \App\Models\ClassGroup::where('academic_year_id', $locked->id)->exists()
+                || \App\Models\ExamPeriod::where('academic_year_id', $locked->id)->exists()
+                || \App\Models\UnitRegistration::where('academic_year_id', $locked->id)->exists()
+            ) {
+                return [
+                    'message' => 'Cannot delete academic year: it is referenced by enrollments, classes, registrations, or examination periods.',
+                    'errors' => ['academic_year' => ['Cannot delete academic year with linked academic records.']],
+                ];
+            }
+
+            $locked->delete();
+
+            return null;
         });
+
+        if ($errorPayload !== null) {
+            return response()->json($errorPayload, 422);
+        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Academic year deleted successfully'
+            'message' => 'Academic year deleted successfully',
         ]);
     }
 }

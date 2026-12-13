@@ -1,100 +1,117 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
-use App\Models\Unit;
 use App\Http\Requests\StoreUnitRequest;
+use App\Http\Requests\SyncUnitProgramsRequest;
 use App\Http\Requests\UpdateUnitRequest;
+use App\Http\Requests\UpdateUnitStatusRequest;
 use App\Http\Resources\UnitResource;
+use App\Models\Unit;
+use App\Services\UnitService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class UnitController extends Controller
 {
+    public function __construct(protected UnitService $unitService) {}
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', Unit::class);
 
-        $query = Unit::query()->with('department');
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'department_id' => ['nullable', 'integer', 'min:1'],
+            'program_id' => ['nullable', 'integer', 'min:1'],
+            'status' => ['nullable', 'string', 'in:all,active,inactive'],
+            'type' => ['nullable', 'string', 'in:Core,Elective'],
+            'is_active' => ['nullable'],
+            'all' => ['nullable'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
 
-        if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%")
-                  ->orWhere('type', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
+        $result = $this->unitService->list($validated);
 
-        if ($deptId = $request->query('department_id')) {
-            $query->where('department_id', $deptId);
-        }
-
-        if ($request->boolean('all')) {
-            return UnitResource::collection($query->orderBy('name')->get());
-        }
-
-        $perPage = (int) $request->query('per_page', 15);
-        return UnitResource::collection($query->latest()->paginate($perPage));
+        return UnitResource::collection($result['items'])
+            ->additional(['stats' => $result['stats']]);
     }
 
-    public function store(StoreUnitRequest $request)
+    public function store(StoreUnitRequest $request): JsonResponse
     {
         $this->authorize('create', Unit::class);
 
-        $unit = DB::transaction(function () use ($request) {
-            return Unit::create($request->validated());
-        });
+        $unit = $this->unitService->create($request->validated());
 
-        $unit->load('department');
-        return new UnitResource($unit);
+        return (new UnitResource($unit))
+            ->additional(['message' => 'Academic unit created successfully'])
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function show(Unit $unit)
+    public function show(Unit $unit): UnitResource
     {
         $this->authorize('view', $unit);
-        $unit->load('department');
-        return new UnitResource($unit);
+
+        $detailed = $this->unitService->loadDetails($unit);
+
+        return new UnitResource($detailed);
     }
 
-    public function update(UpdateUnitRequest $request, Unit $unit)
+    public function update(UpdateUnitRequest $request, Unit $unit): UnitResource
     {
         $this->authorize('update', $unit);
 
-        DB::transaction(function () use ($request, $unit) {
-            $unit->update($request->validated());
-        });
+        $updated = $this->unitService->update($unit, $request->validated());
 
-        $unit->load('department');
-        return new UnitResource($unit);
+        return (new UnitResource($updated))
+            ->additional(['message' => 'Academic unit updated successfully']);
     }
 
-    public function destroy(Unit $unit)
+    public function updateStatus(UpdateUnitStatusRequest $request, Unit $unit): UnitResource
+    {
+        $this->authorize('update', $unit);
+
+        $isActive = (bool) $request->validated('is_active');
+        $updated = $this->unitService->setActiveStatus($unit, $isActive);
+
+        return (new UnitResource($updated))
+            ->additional([
+                'message' => $isActive
+                    ? 'Academic unit activated successfully'
+                    : 'Academic unit deactivated successfully',
+            ]);
+    }
+
+    public function syncPrograms(SyncUnitProgramsRequest $request, Unit $unit): UnitResource
+    {
+        $this->authorize('update', $unit);
+
+        $updated = $this->unitService->syncPrograms($unit, $request->validated());
+
+        return (new UnitResource($updated))
+            ->additional(['message' => 'Program associations updated successfully']);
+    }
+
+    public function destroy(Unit $unit): JsonResponse
     {
         $this->authorize('delete', $unit);
 
-        // Safeguard: prevent deletion if dependent registrations or teacher assignments exist
-        if ($unit->registrationItems()->exists()) {
+        $dependency = $this->unitService->checkDeletionDependencies($unit);
+        if ($dependency['blocked']) {
             return response()->json([
-                'message' => 'Cannot delete unit: student registrations exist for this unit. Please remove student registrations first.',
-                'errors' => ['unit' => ['Cannot delete unit with student registrations.']]
+                'message' => $dependency['reason'],
+                'errors' => ['unit' => [$dependency['field_error']]],
             ], 422);
         }
 
-        if ($unit->teacherAssignments()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete unit: teachers are currently assigned to teach this unit. Please remove assignments first.',
-                'errors' => ['unit' => ['Cannot delete unit with teacher assignments.']]
-            ], 422);
-        }
-
-        DB::transaction(function () use ($unit) {
-            $unit->delete();
-        });
+        $this->unitService->delete($unit);
 
         return response()->json([
             'success' => true,
-            'message' => 'Unit deleted successfully'
+            'message' => 'Academic unit deleted successfully',
         ]);
     }
 }

@@ -11,7 +11,7 @@ class TeacherResource extends JsonResource {
             "first_name" => $this->first_name,
             "last_name" => $this->last_name,
             "other_names" => $this->other_names,
-            "email" => $this->whenLoaded("user", fn() => $this->user->email),
+            "email" => $this->whenLoaded("user", fn() => $this->user?->email),
             "date_of_birth" => $this->date_of_birth?->format("Y-m-d"),
             "gender" => $this->gender,
             "national_id" => $this->national_id,

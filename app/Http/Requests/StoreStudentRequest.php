@@ -1,8 +1,14 @@
 <?php
 namespace App\Http\Requests;
+use App\Models\StudentProfile;
 use Illuminate\Foundation\Http\FormRequest;
-class StoreStudentRequest extends FormRequest {
-    public function authorize(): bool { return true; }
+
+class StoreStudentRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can('create', StudentProfile::class) ?? false;
+    }
     public function rules(): array {
         return [
             "first_name" => "required|string|max:100",

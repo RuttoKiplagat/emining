@@ -22,6 +22,7 @@ class Program extends Model
     ];
 
     protected $casts = [
+        'duration_months' => 'integer',
         'is_active' => 'boolean',
     ];
 
@@ -33,5 +34,27 @@ class Program extends Model
     public function studentProfiles()
     {
         return $this->hasMany(StudentProfile::class);
+    }
+
+    public function classGroups()
+    {
+        return $this->hasMany(ClassGroup::class, 'program_id');
+    }
+
+    public function feeStructures()
+    {
+        return $this->hasMany(FeeStructure::class, 'program_id');
+    }
+
+    public function admissionApplications()
+    {
+        return $this->hasMany(AdmissionApplication::class, 'program_id');
+    }
+
+    public function units()
+    {
+        return $this->belongsToMany(Unit::class, 'program_unit', 'program_id', 'unit_id')
+            ->withPivot(['academic_year_level', 'semester_number', 'is_core'])
+            ->withTimestamps();
     }
 }

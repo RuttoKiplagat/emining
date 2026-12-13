@@ -34,7 +34,7 @@ class SemesterController extends Controller
             return SemesterResource::collection($query->orderByDesc('start_date')->get());
         }
 
-        $perPage = (int) $request->query('per_page', 15);
+        $perPage = max(1, min(100, (int) $request->query('per_page', 15)));
         return SemesterResource::collection($query->orderByDesc('start_date')->paginate($perPage));
     }
 
@@ -85,27 +85,54 @@ class SemesterController extends Controller
     {
         $this->authorize('delete', $semester);
 
-        if ($semester->classes()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete semester: it has associated classes. Please remove or reassign classes first.',
-                'errors' => ['semester' => ['Cannot delete semester with associated classes.']]
-            ], 422);
-        }
+        $errorPayload = DB::transaction(function () use ($semester) {
+            $locked = Semester::whereKey($semester->id)->lockForUpdate()->firstOrFail();
 
-        if ($semester->unitRegistrations()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete semester: it has associated unit registrations. Please remove or reassign registrations first.',
-                'errors' => ['semester' => ['Cannot delete semester with associated unit registrations.']]
-            ], 422);
-        }
+            if ($locked->classes()->exists()) {
+                return [
+                    'message' => 'Cannot delete semester: it has associated classes. Please remove or reassign classes first.',
+                    'errors' => ['semester' => ['Cannot delete semester with associated classes.']],
+                ];
+            }
 
-        DB::transaction(function () use ($semester) {
-            $semester->delete();
+            if ($locked->unitRegistrations()->exists()) {
+                return [
+                    'message' => 'Cannot delete semester: it has associated unit registrations. Please remove or reassign registrations first.',
+                    'errors' => ['semester' => ['Cannot delete semester with associated unit registrations.']],
+                ];
+            }
+
+            if ($locked->feeStructures()->exists() || $locked->invoices()->exists()) {
+                return [
+                    'message' => 'Cannot delete semester: it has associated fee structures or invoices.',
+                    'errors' => ['semester' => ['Cannot delete semester with financial records.']],
+                ];
+            }
+
+            if (
+                \App\Models\ExamPeriod::where('semester_id', $locked->id)->exists()
+                || \App\Models\StudentUnitResult::where('semester_id', $locked->id)->exists()
+                || \App\Models\StudentSemesterSummary::where('semester_id', $locked->id)->exists()
+                || \App\Models\TeacherAssignment::where('semester_id', $locked->id)->exists()
+            ) {
+                return [
+                    'message' => 'Cannot delete semester: it is referenced by teaching assignments, examinations, or student results.',
+                    'errors' => ['semester' => ['Cannot delete semester with linked academic records.']],
+                ];
+            }
+
+            $locked->delete();
+
+            return null;
         });
+
+        if ($errorPayload !== null) {
+            return response()->json($errorPayload, 422);
+        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Semester deleted successfully'
+            'message' => 'Semester deleted successfully',
         ]);
     }
 }

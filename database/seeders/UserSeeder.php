@@ -15,6 +15,10 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('UserSeeder contains development demo credentials and cannot be executed in production.');
+        }
+
         $users = [
             ['username' => 'superadmin', 'email' => 'admin@emining.ac.ke', 'password' => Hash::make('password'), 'name' => 'System Administrator', 'role' => 'super_admin'],
             ['username' => 'admin', 'email' => 'administrator@emining.ac.ke', 'password' => Hash::make('password'), 'name' => 'John Admin', 'role' => 'admin'],

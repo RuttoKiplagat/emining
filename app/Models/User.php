@@ -10,11 +10,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes, HasPermissions, Auditable;
+    use Auditable, HasApiTokens, HasFactory, HasPermissions, Notifiable, SoftDeletes;
 
     /**
      * The attributes that are mass assignable.
@@ -25,6 +26,7 @@ class User extends Authenticatable
         'username',
         'name',
         'email',
+        'phone',
         'password',
         'is_active',
         'locked_until',
@@ -45,6 +47,10 @@ class User extends Authenticatable
         'remember_token',
         'failed_login_attempts',
         'locked_until',
+    ];
+
+    protected $attributes = [
+        'is_active' => true,
     ];
 
     /**
@@ -74,8 +80,6 @@ class User extends Authenticatable
 
     /**
      * Check if the user is currently locked out.
-     *
-     * @return bool
      */
     public function isLocked(): bool
     {
@@ -84,24 +88,29 @@ class User extends Authenticatable
 
     /**
      * Increment failed login attempts. Lock account if >= 5 attempts.
-     *
-     * @return void
      */
     public function incrementFailedLogins(): void
     {
-        $this->failed_login_attempts++;
-        
-        if ($this->failed_login_attempts >= 5) {
-            $this->locked_until = now()->addMinutes(15);
-        }
-        
-        $this->save();
+        DB::transaction(function () {
+            $locked = static::whereKey($this->id)->lockForUpdate()->first();
+            if (! $locked) {
+                return;
+            }
+
+            $attempts = ((int) $locked->failed_login_attempts) + 1;
+            $updates = ['failed_login_attempts' => $attempts];
+            if ($attempts >= 5) {
+                $updates['locked_until'] = now()->addMinutes(15);
+            }
+
+            $locked->forceFill($updates)->save();
+            $this->failed_login_attempts = $locked->failed_login_attempts;
+            $this->locked_until = $locked->locked_until;
+        });
     }
 
     /**
      * Reset failed login attempts and unlock account.
-     *
-     * @return void
      */
     public function resetFailedLogins(): void
     {
@@ -112,9 +121,6 @@ class User extends Authenticatable
 
     /**
      * Record a successful login.
-     *
-     * @param string|null $ip
-     * @return void
      */
     public function recordLogin(?string $ip): void
     {

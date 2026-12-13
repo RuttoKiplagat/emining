@@ -18,6 +18,9 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class,
             UserSeeder::class,
             AcademicStructureSeeder::class,
+            GradingSchemeSeeder::class,
+            NotificationTemplateSeeder::class,
+            NotificationSeeder::class,
         ]);
     }
 }

@@ -1,95 +1,103 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
-use App\Models\Department;
 use App\Http\Requests\StoreDepartmentRequest;
 use App\Http\Requests\UpdateDepartmentRequest;
+use App\Http\Requests\UpdateDepartmentStatusRequest;
 use App\Http\Resources\DepartmentResource;
+use App\Models\Department;
+use App\Services\DepartmentService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class DepartmentController extends Controller
 {
+    public function __construct(protected DepartmentService $departmentService) {}
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', Department::class);
 
-        $query = Department::query()->withCount(['programs', 'units']);
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'string', 'in:all,active,inactive'],
+            'is_active' => ['nullable'],
+            'all' => ['nullable'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
 
-        if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
+        $result = $this->departmentService->list($validated);
 
-        if ($request->boolean('all')) {
-            return DepartmentResource::collection($query->orderBy('name')->get());
-        }
-
-        $perPage = (int) $request->query('per_page', 15);
-        return DepartmentResource::collection($query->latest()->paginate($perPage));
+        return DepartmentResource::collection($result['items'])
+            ->additional(['stats' => $result['stats']]);
     }
 
-    public function store(StoreDepartmentRequest $request)
+    public function store(StoreDepartmentRequest $request): JsonResponse
     {
         $this->authorize('create', Department::class);
 
-        $department = DB::transaction(function () use ($request) {
-            return Department::create($request->validated());
-        });
+        $department = $this->departmentService->create($request->validated());
 
-        $department->loadCount(['programs', 'units']);
-        return new DepartmentResource($department);
+        return (new DepartmentResource($department))
+            ->additional(['message' => 'Department created successfully'])
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function show(Department $department)
+    public function show(Department $department): DepartmentResource
     {
         $this->authorize('view', $department);
-        $department->loadCount(['programs', 'units']);
-        return new DepartmentResource($department);
+
+        $detailed = $this->departmentService->loadDetails($department);
+
+        return new DepartmentResource($detailed);
     }
 
-    public function update(UpdateDepartmentRequest $request, Department $department)
+    public function update(UpdateDepartmentRequest $request, Department $department): DepartmentResource
     {
         $this->authorize('update', $department);
 
-        DB::transaction(function () use ($request, $department) {
-            $department->update($request->validated());
-        });
+        $updated = $this->departmentService->update($department, $request->validated());
 
-        $department->loadCount(['programs', 'units']);
-        return new DepartmentResource($department);
+        return (new DepartmentResource($updated))
+            ->additional(['message' => 'Department updated successfully']);
     }
 
-    public function destroy(Department $department)
+    public function updateStatus(UpdateDepartmentStatusRequest $request, Department $department): DepartmentResource
+    {
+        $this->authorize('update', $department);
+
+        $isActive = (bool) $request->validated('is_active');
+        $updated = $this->departmentService->setActiveStatus($department, $isActive);
+
+        return (new DepartmentResource($updated))
+            ->additional([
+                'message' => $isActive
+                    ? 'Department activated successfully'
+                    : 'Department deactivated successfully',
+            ]);
+    }
+
+    public function destroy(Department $department): JsonResponse
     {
         $this->authorize('delete', $department);
 
-        // Safeguard: prevent deletion if dependent records exist
-        if ($department->programs()->exists()) {
+        $dependency = $this->departmentService->checkDeletionDependencies($department);
+        if ($dependency['blocked']) {
             return response()->json([
-                'message' => 'Cannot delete department: it has active programs associated with it. Please reassign or remove programs first.',
-                'errors' => ['department' => ['Cannot delete department with associated programs.']]
+                'message' => $dependency['reason'],
+                'errors' => ['department' => [$dependency['field_error']]],
             ], 422);
         }
 
-        if ($department->units()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete department: it has active units associated with it. Please reassign or remove units first.',
-                'errors' => ['department' => ['Cannot delete department with associated units.']]
-            ], 422);
-        }
-
-        DB::transaction(function () use ($department) {
-            $department->delete();
-        });
+        $this->departmentService->delete($department);
 
         return response()->json([
             'success' => true,
-            'message' => 'Department deleted successfully'
+            'message' => 'Department deleted successfully',
         ]);
     }
 }

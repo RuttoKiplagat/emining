@@ -39,4 +39,9 @@ class Intake extends Model
     {
         return $this->hasMany(AdmissionApplication::class);
     }
+
+    public function feeStructures()
+    {
+        return $this->hasMany(FeeStructure::class);
+    }
 }

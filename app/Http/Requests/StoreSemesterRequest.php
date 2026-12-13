@@ -16,7 +16,12 @@ class StoreSemesterRequest extends FormRequest
     {
         return [
             'academic_year_id' => ['required', 'exists:academic_years,id'],
-            'code' => ['required', 'string', 'max:255', Rule::unique('semesters', 'code')->withoutTrashed()],
+            'code' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('semesters', 'code')->where(fn ($q) => $q->where('academic_year_id', $this->input('academic_year_id'))),
+            ],
             'name' => ['required', 'string', 'max:255'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after:start_date'],

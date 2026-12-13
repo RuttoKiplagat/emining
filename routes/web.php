@@ -16,6 +16,6 @@ Route::get('/', function () {
     return response()->json([
         'name' => 'Emining Training Institute AMS API',
         'status' => 'active',
-        'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173')
+        'frontend_url' => config('app.frontend_url', 'http://localhost:5173'),
     ]);
 });

@@ -5,30 +5,25 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Services\DashboardService;
+use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
+    use ApiResponse;
+
+    public function __construct(protected DashboardService $dashboardService) {}
+
     /**
-     * Dashboard overview placeholder.
+     * Return role- and permission-scoped dashboard data for the authenticated user.
+     * Any query parameters attempting to override role or user scope are ignored.
      */
     public function index(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $primaryRole = $user->roles()->first();
-        
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Dashboard data retrieved successfully',
-            'data' => [
-                'role' => $primaryRole ? $primaryRole->name : 'User',
-                'stats' => [
-                    'active_courses' => 0,
-                    'completed_courses' => 0,
-                    'pending_tasks' => 0,
-                ]
-            ]
-        ]);
+        $data = $this->dashboardService->getDashboardForUser($request->user());
+
+        return $this->successResponse($data, 'Dashboard data retrieved successfully');
     }
 }

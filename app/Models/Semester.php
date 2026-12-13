@@ -42,4 +42,14 @@ class Semester extends Model
     {
         return $this->hasMany(UnitRegistration::class, 'semester_id');
     }
+
+    public function feeStructures()
+    {
+        return $this->hasMany(FeeStructure::class, 'semester_id');
+    }
+
+    public function invoices()
+    {
+        return $this->hasMany(Invoice::class, 'semester_id');
+    }
 }

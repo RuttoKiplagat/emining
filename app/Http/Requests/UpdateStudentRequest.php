@@ -4,10 +4,12 @@ use Illuminate\Foundation\Http\FormRequest;
 use App\Enums\StudentStatus;
 use Illuminate\Validation\Rules\Enum;
 class UpdateStudentRequest extends FormRequest {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool {
+        return $this->user()?->can('update', $this->route('student')) ?? false;
+    }
     public function rules(): array {
         $studentId = $this->route("student")->user_id;
-        $rules = [
+        return [
             "first_name" => "sometimes|required|string|max:100",
             "last_name" => "sometimes|required|string|max:100",
             "other_names" => "nullable|string|max:100",
@@ -27,11 +29,5 @@ class UpdateStudentRequest extends FormRequest {
             "guardians.*.relationship" => "required_with:guardians|string|max:50",
             "guardians.*.phone" => "required_with:guardians|string|max:50",
         ];
-
-        if (!$this->user()->hasPermission("students.update")) {
-            unset($rules["program_id"], $rules["intake_id"], $rules["status"], $rules["status_reason"]);
-        }
-
-        return $rules;
     }
 }

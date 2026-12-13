@@ -4,18 +4,17 @@ namespace App\Policies;
 
 use App\Models\Semester;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class SemesterPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermission('semesters.view');
+        return $user->hasAnyPermission(['semesters.view', 'registrations.register_own']);
     }
 
     public function view(User $user, Semester $semester): bool
     {
-        return $user->hasPermission('semesters.view');
+        return $user->hasAnyPermission(['semesters.view', 'registrations.register_own']);
     }
 
     public function create(User $user): bool

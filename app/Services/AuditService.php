@@ -21,12 +21,12 @@ class AuditService
             'action' => $action,
             'auditable_type' => $model ? get_class($model) : null,
             'auditable_id' => $model ? $model->getKey() : null,
-            'old_values' => $oldValues,
-            'new_values' => $newValues,
+            'old_values' => AuditLog::redactSensitivePayload($oldValues),
+            'new_values' => AuditLog::redactSensitivePayload($newValues),
             'description' => $description,
             'ip_address' => Request::ip(),
-            'user_agent' => Request::userAgent(),
-            'url' => Request::fullUrl(),
+            'user_agent' => Request::userAgent() ? \Illuminate\Support\Str::limit((string) Request::userAgent(), 500, '') : null,
+            'url' => AuditLog::sanitizeUrl(Request::fullUrl()),
         ]);
     }
 
@@ -40,8 +40,8 @@ class AuditService
             'action' => $action,
             'description' => $description,
             'ip_address' => Request::ip(),
-            'user_agent' => Request::userAgent(),
-            'url' => Request::fullUrl(),
+            'user_agent' => Request::userAgent() ? \Illuminate\Support\Str::limit((string) Request::userAgent(), 500, '') : null,
+            'url' => AuditLog::sanitizeUrl(Request::fullUrl()),
         ]);
     }
 }

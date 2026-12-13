@@ -10,12 +10,12 @@ class UnitPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermission('units.view');
+        return $user->hasPermission('units.view') || $user->hasPermission('units.manage');
     }
 
     public function view(User $user, Unit $unit): bool
     {
-        return $user->hasPermission('units.view');
+        return $user->hasPermission('units.view') || $user->hasPermission('units.manage');
     }
 
     public function create(User $user): bool

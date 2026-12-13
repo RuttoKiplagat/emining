@@ -46,10 +46,10 @@ class Phase3Seeder extends Seeder
             $studentRole->permissions()->syncWithoutDetaching($studentPerms);
         }
 
-        // Attach to Teacher
+        // Attach to Teacher (strictly assigned students only — never students.view_all)
         $teacherRole = Role::where('slug', 'teacher')->first();
         if ($teacherRole) {
-            $teacherPerms = Permission::whereIn('slug', ['students.view_assigned', 'teachers.view_own', 'teachers.update_own_profile', 'students.view_all'])->pluck('id');
+            $teacherPerms = Permission::whereIn('slug', ['students.view_assigned', 'teachers.view_own', 'teachers.update_own_profile'])->pluck('id');
             $teacherRole->permissions()->syncWithoutDetaching($teacherPerms);
         }
         

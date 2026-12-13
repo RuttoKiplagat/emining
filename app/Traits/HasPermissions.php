@@ -64,6 +64,7 @@ trait HasPermissions
         $cacheKey = 'user_' . $this->id . '_permissions';
 
         return Cache::remember($cacheKey, now()->addHours(24), function () {
+            $this->loadMissing(['roles.permissions', 'directPermissions']);
             $permissions = $this->directPermissions;
 
             foreach ($this->roles as $role) {
